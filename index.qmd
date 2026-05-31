@@ -1,0 +1,1012 @@
+---
+title: "Persistent opioid use in burn and trauma patients following intensive care admission"
+subtitle: "Descriptive Analysis — Royal Brisbane and Women's Hospital"
+author: <span style="font-size:125%;">Dr Benjamin Moran</span> <br> MBBS, BMedSci(Hons), MSc(Stats), FCICM, FANZCA
+date: today
+format:
+  html:
+    embed-resources: true
+    grid:
+      body-width: 1200px
+      sidebar-width: 300px
+      margin-width: 100px
+      gutter-width: 0.5rem
+    citations-hover: true
+    theme:
+      - yeti
+execute:
+  echo: false
+  warning: false
+  message: false
+toc: true
+toc-location: left
+toc-depth: 4
+number-sections: true
+---
+
+```{r}
+#| label: load-packages
+
+library(tidyverse)
+library(gtsummary)
+library(gt)
+library(patchwork)
+```
+
+```{r}
+#| label: load-data
+#| cache: true
+
+source("R_Code/Functions.R")
+#source("R_Code/1_Data_Wrangling.R")
+source("R_Code/2_Demographics.R")
+source("R_Code/3_Pain.r")
+source("R_Code/4_Opioids.r")
+source("R_Code/5_Sedation_Ax.r")
+source("R_Code/6_Sedatives.R")
+source("R_Code/7_Adjuvants.R")
+source("R_Code/8_Outcomes.R")
+```
+
+# Introduction
+
+## Background
+
+Pain and distress are commonly experienced by patients admitted to the intensive care unit (ICU), particularly those with severe traumatic or burn injury. Opioids are frequently used in ICU for their potent analgesic effects and are often given in higher cumulative doses than in non-ICU settings. Long-term opioid use following hospital discharge may lead to adverse outcomes at both an individual and community level, including dependence, hyperalgesia, mood disturbance, and risk of overdose.
+
+Rates of persistent opioid use — commonly defined as opioid use for more than 90 days — following hospital discharge in Australia range from 3.9–10.5%. While several studies have investigated the incidence of and risk factors associated with persistent opioid use following ICU admission, much of this data originates from the United States and focuses primarily on post-surgical patients. Little data exist specifically examining the incidence and risk factors for persistent opioid use following ICU admission in the Australian trauma and burn population.
+
+## Hypothesis
+
+The choice of analgesia strategy in the acute ICU phase can influence the risk of persistent opioid use following hospital discharge in patients with severe traumatic or burn injury.
+
+## Aims and objectives
+
+The primary aim of this study is to describe the association between the oral morphine equivalent daily dose (oMEDD) administered in the acute ICU phase following severe traumatic or burn injury and the development of persistent opioid use post-hospital discharge.
+
+The specific objectives are:
+
+1. Describe the analgesic methods used during the initial ICU admission.
+2. Describe the incidence of persistent opioid use following hospital discharge.
+3. Determine whether there is an association between the oMEDD in the initial ICU admission and persistent opioid use following hospital discharge.
+
+# Methods
+
+## Study design
+
+Single-centre retrospective cohort study conducted at the Royal Brisbane and Women's Hospital (RBWH) in Queensland.
+
+## Study population
+
+All adult patients (aged ≥18 years) admitted to the ICU of participating centres for at least five days following a traumatic or burn injury between 27 March 2022 and 27 November 2023, with an ANZICS APD diagnosis code of 601, 602, 603, 604, 605, 1601–1605, and admitted to ICU within 24 hours of injury.
+
+**Exclusion criteria:**
+
+- Did not survive to hospital discharge
+- Subsequent ICU readmission during the index hospital stay
+- Pre-existing opioid use >40 mg oMEDD prior to ICU admission
+- Pre-existing chronic pain prior to ICU admission
+
+## Data sources
+
+Data were extracted from:
+
+- **Metavision** (ICU clinical information system) — opioid infusions, bolus doses, sedatives, adjuvant analgesics, pain (CPOT) and sedation (RASS) assessments
+- **iEMR** (electronic patient medical record) — patient demographics, diagnoses, hospital outcomes
+- **ANZICS APD** (Australia and New Zealand Intensive Care Society Adult Patient Database) — severity scores (APACHE II/III), diagnosis codes
+- **QScript** (Queensland real-time prescription monitoring system) — community opioid dispensing records post-discharge
+
+## Key variable definitions
+
+**Exposure:** Total oMEDD of all opioid analgesics administered during the ICU admission. IV opioid doses were converted using standard morphine equivalence factors (fentanyl: 1 mcg IV = 0.2 mg OME; morphine: 1 mg IV = 3 mg oral).
+
+**Primary outcome:** Persistent opioid use at 3, 6, and 12 months post-hospital discharge (defined as any community opioid dispensing during the respective window).
+
+**Secondary outcomes:** Total community OME over 6 and 12 months post-discharge; analgesic and sedation assessment and management, ICU and hospital length of stay; mechanical ventilation duration; mortality post-hospital discharge.
+
+**Admission diagnosis** was categorised into seven broad groups from the ANZICS APD diagnosis field: CNS Trauma, Thoracic Trauma, Abdominopelvic Trauma, Spinal Trauma, Extremity Trauma, Burns, and Multitrauma.
+
+## Statistical analysis
+
+Baseline characteristics and unadjusted outcomes are summarised using standard descriptive statistics. Categorical data are presented as counts and percentages; continuous data as median (IQR). Opioid infusions and pain scores are evaluated descriptively using trajectory visualisation.
+
+All analyses were performed using R version `{r} paste(R.version$major, R.version$minor, sep = ".")`.
+
+# Results
+
+## Study population
+
+```{r}
+#| label: compute-n
+
+n_all        <- nrow(dat)
+n_mv         <- sum(!is.na(dat$MV_StartDate))
+n_no_mv      <- n_all - n_mv
+pct_mv       <- round(n_mv / n_all * 100, 1)
+```
+
+The cohort comprised `{r} n_all` patients admitted to ICU with a traumatic or burn injury during the study period. Of these, `{r} n_mv` (`{r} pct_mv`%) required mechanical ventilation during their ICU admission.
+
+## Demographics and baseline characteristics
+
+@tbl-demographics presents baseline characteristics of the study cohort, stratified by whether mechanical ventilation was received.
+
+```{r}
+#| label: tbl-demographics
+#| tbl-cap: "Baseline demographic, clinical, and outcome characteristics stratified by receipt of mechanical ventilation."
+
+tbl_1
+```
+
+## ICU analgesic management
+
+### Pain assessment (CPOT)
+
+Pain was assessed using the Critical-Care Pain Observation Tool (CPOT), recorded at regular intervals throughout each patient's ICU stay. The following figures describe the frequency and coverage of pain assessments, the distribution of assessments per patient-day, and the proportion of time spent in each pain category.
+
+#### Assessment coverage
+
+```{r}
+#| label: fig-pain-coverage
+#| fig-cap: "CPOT pain assessment coverage by ventilation day. Green = assessed; red = not assessed. N above each bar indicates the number of ventilated patients on that day."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_pain_assessed_ventday
+```
+
+```{r}
+#| label: fig-pain-coverage-adm
+#| fig-cap: "CPOT pain assessment coverage by ventilation day and admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_pain_assessed_ventday_adm
+```
+
+#### Assessment frequency
+
+```{r}
+#| label: fig-pain-ax-num
+#| fig-cap: "Mean number of CPOT pain assessments per ventilated patient per ventilation day."
+#| fig-height: 5
+#| fig-width: 8
+
+plot_pain_ax_num
+```
+
+::: panel-tabset
+
+## Overall (recipients only)
+
+```{r}
+#| label: fig-pain-ax-histo-d10
+#| fig-cap: "Distribution of the number of CPOT pain assessments per patient per ventilation day (days 1–10; recipients only)."
+#| fig-height: 6
+#| fig-width: 12
+
+plot_pain_ax_ventday_histo_percent_d10
+```
+
+## Including zero assessments
+
+```{r}
+#| label: fig-pain-ax-histo-all-d10
+#| fig-cap: "Distribution of the number of CPOT pain assessments per patient per ventilation day (days 1–10; all ventilated patients, including those with no assessment)."
+#| fig-height: 6
+#| fig-width: 12
+
+plot_pain_ax_ventday_all_histo_percent_d10
+```
+
+:::
+
+#### 24-hour assessment pattern
+
+```{r}
+#| label: fig-pain-24h
+#| fig-cap: "Frequency of CPOT pain assessments by hour of day across all ventilation days."
+#| fig-height: 5
+#| fig-width: 8
+
+plot_pain_ax_24h
+```
+
+```{r}
+#| label: fig-pain-24h-ventday-d10
+#| fig-cap: "Frequency of CPOT pain assessments by hour of day, stratified by ventilation day (days 1–10; all patients including non-assessed)."
+#| fig-height: 8
+#| fig-width: 14
+
+plot_pain_ax_24h_ventday_all_d10
+```
+
+#### Time in each pain category
+
+::: panel-tabset
+
+## Four categories
+
+```{r}
+#| label: fig-pain-overall
+#| fig-cap: "Percentage of time spent in each CPOT pain category per ventilation day (all ventilated patients)."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_pain_overall
+```
+
+## Mild–severe vs none
+
+```{r}
+#| label: fig-pain-mild-sev
+#| fig-cap: "Percentage of time with any pain (mild–severe) versus no pain per ventilation day."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_pain_mild_sev_overall
+```
+
+## Moderate–severe vs mild vs none
+
+```{r}
+#| label: fig-pain-mod-sev
+#| fig-cap: "Percentage of time in each of three pain categories (none, mild, moderate/severe) per ventilation day."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_pain_mod_sev_overall
+```
+
+## By admission diagnosis
+
+```{r}
+#| label: fig-pain-adm
+#| fig-cap: "Percentage of time in each CPOT pain category per ventilation day, by admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_pain_adm
+```
+
+## Mild–severe by diagnosis
+
+```{r}
+#| label: fig-pain-mild-sev-adm
+#| fig-cap: "Percentage of time with any pain (mild–severe) per ventilation day, by admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_pain_mild_sev_adm
+```
+
+## Moderate–severe by diagnosis
+
+```{r}
+#| label: fig-pain-mod-sev-adm
+#| fig-cap: "Percentage of time in each pain category per ventilation day, by admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_pain_mod_sev_adm
+```
+
+:::
+
+---
+
+### Sedation assessment (RASS)
+
+Sedation depth was assessed using the Richmond Agitation-Sedation Scale (RASS).
+
+#### Assessment coverage
+
+```{r}
+#| label: fig-rass-coverage
+#| fig-cap: "RASS assessment coverage by ventilation day. Green = assessed; red = not assessed."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_rass_assessed_ventday
+```
+
+```{r}
+#| label: fig-rass-coverage-adm
+#| fig-cap: "RASS assessment coverage by ventilation day and admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_rass_assessed_ventday_adm
+```
+
+#### Assessment frequency
+
+```{r}
+#| label: fig-rass-ax-num
+#| fig-cap: "Mean number of RASS assessments per ventilated patient per ventilation day."
+#| fig-height: 5
+#| fig-width: 8
+
+plot_rass_ax_num
+```
+
+::: panel-tabset
+
+## Recipients only
+
+```{r}
+#| label: fig-rass-ax-histo-d10
+#| fig-cap: "Distribution of the number of RASS assessments per patient per ventilation day (days 1–10; recipients only)."
+#| fig-height: 6
+#| fig-width: 12
+
+plot_rass_ax_ventday_histo_percent_d10
+```
+
+## Including zero assessments
+
+```{r}
+#| label: fig-rass-ax-histo-all-d10
+#| fig-cap: "Distribution of the number of RASS assessments per patient per ventilation day (days 1–10; all ventilated patients)."
+#| fig-height: 6
+#| fig-width: 12
+
+plot_rass_ax_ventday_all_histo_percent_d10
+```
+
+:::
+
+#### 24-hour assessment pattern
+
+```{r}
+#| label: fig-rass-24h
+#| fig-cap: "Frequency of RASS assessments by hour of day across all ventilation days."
+#| fig-height: 5
+#| fig-width: 8
+
+plot_rass_ax_24h
+```
+
+```{r}
+#| label: fig-rass-24h-ventday-d10
+#| fig-cap: "Frequency of RASS assessments by hour of day, stratified by ventilation day (days 1–10; all patients)."
+#| fig-height: 8
+#| fig-width: 14
+
+plot_rass_ax_24h_ventday_all_d10
+```
+
+#### Time in each sedation category
+
+::: panel-tabset
+
+## Four categories
+
+```{r}
+#| label: fig-sed-overall
+#| fig-cap: "Percentage of time in each RASS sedation category per ventilation day."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_sed_overall
+```
+
+## Three categories (agitated/awake/sedated)
+
+```{r}
+#| label: fig-sed-agit
+#| fig-cap: "Percentage of time in each of three sedation categories (agitated, awake, sedated) per ventilation day."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_sed_sed_agit_overall
+```
+
+## By admission diagnosis
+
+```{r}
+#| label: fig-sed-adm
+#| fig-cap: "Percentage of time in each RASS sedation category per ventilation day, by admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_sed_adm
+```
+
+## Three categories by diagnosis
+
+```{r}
+#| label: fig-sed-agit-adm
+#| fig-cap: "Percentage of time in each of three sedation categories per ventilation day, by admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_sed_sed_agit_adm
+```
+
+:::
+
+---
+
+### Opioid analgesia
+
+Intravenous opioids (morphine and fentanyl) were the primary analgesics administered during mechanical ventilation. Doses were converted to oral morphine equivalents (OME).
+
+```{r}
+#| label: compute-opioid-summary
+
+pct_any_opioid_icu <- round((opioid_received$n_any_opioid / opioid_received$total_patients) * 100, 1)
+pct_no_opioid_icu  <- opioid_received$pct_no_opioids
+```
+
+Of `{r} opioid_received$total_patients` ventilated patients, `{r} opioid_received$n_any_opioid` (`{r} pct_any_opioid_icu`%) received at least one IV opioid during their ventilated ICU stay.
+
+#### Opioid type by ventilation day
+
+::: panel-tabset
+
+## Stacked bar (overall)
+
+```{r}
+#| label: fig-opioid-type-stacked
+#| fig-cap: "Percentage of ventilated patients receiving each opioid type (fentanyl, morphine, or none) by ventilation day."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_opioid_type_ventday_stackedbar
+```
+
+## Faceted by day
+
+```{r}
+#| label: fig-opioid-type-facet
+#| fig-cap: "Opioid type prevalence (% of ventilated patients) by ventilation day (days 1–20)."
+#| fig-height: 10
+#| fig-width: 14
+
+plot_opioid_type_ventday_facet
+```
+
+## By admission diagnosis
+
+```{r}
+#| label: fig-opioid-type-adm
+#| fig-cap: "Opioid type prevalence by ventilation day, stratified by admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_opioid_type_ventday_adm_stackedbar
+```
+
+:::
+
+#### Opioid dose over time
+
+::: panel-tabset
+
+## Smoothed trajectory (by type)
+
+```{r}
+#| label: fig-ome-smooth
+#| fig-cap: "Mean daily opioid dose (mg OME) by ventilation day, overall and by opioid type. Lines are GLM-smoothed splines with 95% confidence intervals."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_ome_ventday_se_smooth
+```
+
+## Smoothed trajectory (no SE)
+
+```{r}
+#| label: fig-ome-smooth-nose
+#| fig-cap: "Mean daily opioid dose (mg OME) by ventilation day, overall and by opioid type (without confidence intervals)."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_ome_ventday_nose_smooth
+```
+
+## Median + IQR (overall)
+
+```{r}
+#| label: fig-opioid-median
+#| fig-cap: "Median daily opioid dose (mg OME) with IQR ribbon by ventilation day (overall)."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_opioid_median
+```
+
+## Median by diagnosis
+
+```{r}
+#| label: fig-opioid-median-adm
+#| fig-cap: "Median daily opioid dose (mg OME) by ventilation day and admission diagnosis."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_opioid_median_adm
+```
+
+## Smoothed by diagnosis
+
+```{r}
+#| label: fig-ome-smooth-adm
+#| fig-cap: "Loess-smoothed mean daily opioid dose by ventilation day, stratified by admission diagnosis."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_ome_se_adm
+```
+
+## Individual patients
+
+```{r}
+#| label: fig-ome-pt
+#| fig-cap: "Daily opioid dose (mg OME) per patient (grey lines) with mean across patients (red line)."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_ome_pt
+```
+
+## Boxplots by day
+
+```{r}
+#| label: fig-ome-boxplot
+#| fig-cap: "Distribution of daily opioid dose (mg OME) by ventilation day."
+#| fig-height: 6
+#| fig-width: 12
+
+plot_ome_boxplot
+```
+
+:::
+
+#### Opioid dose vs pain and sedation
+
+::: panel-tabset
+
+## OME vs CPOT
+
+```{r}
+#| label: fig-ome-vs-cpot
+#| fig-cap: "Scatter plot of daily opioid dose (mg OME) vs mean CPOT pain score by ventilation day (days 1–10). Red line = linear fit."
+#| fig-height: 6
+#| fig-width: 12
+
+ome_vs_cpot
+```
+
+## Weight-adjusted OME vs CPOT
+
+```{r}
+#| label: fig-ome-wt-vs-cpot
+#| fig-cap: "Scatter plot of weight-adjusted daily opioid dose (mg/kg OME) vs mean CPOT pain score by ventilation day (days 1–10). Red line = linear fit."
+#| fig-height: 6
+#| fig-width: 12
+
+ome_wt_vs_cpot
+```
+
+## OME vs RASS
+
+```{r}
+#| label: fig-ome-vs-rass
+#| fig-cap: "Scatter plot of daily opioid dose (mg OME) vs mean RASS score by ventilation day (days 1–10). Red line = linear fit."
+#| fig-height: 6
+#| fig-width: 12
+
+ome_vs_rass
+```
+
+## Weight-adjusted OME vs RASS
+
+```{r}
+#| label: fig-ome-wt-vs-rass
+#| fig-cap: "Scatter plot of weight-adjusted daily opioid dose (mg/kg OME) vs mean RASS score by ventilation day (days 1–10). Red line = linear fit."
+#| fig-height: 6
+#| fig-width: 12
+
+ome_wt_vs_rass
+```
+
+## OME vs patient weight
+
+```{r}
+#| label: fig-opioid-weight
+#| fig-cap: "Relationship between patient weight (kg) and daily opioid dose (mg OME)."
+#| fig-height: 5
+#| fig-width: 8
+
+plot_opioid_weight
+```
+
+:::
+
+---
+
+### Sedative agents
+
+Sedatives (propofol, midazolam, and dexmedetomidine) were commonly co-administered with opioids during mechanical ventilation.
+
+```{r}
+#| label: compute-sedative-summary
+
+pct_any_sedative <- sedative_received$pct_any_sedative
+pct_no_sedative  <- sedative_received$pct_no_sedative
+```
+
+Of `{r} sedative_received$total_patients` ventilated patients, `{r} sedative_received$n_any_sedative` (`{r} pct_any_sedative`%) received at least one sedative agent. Note that patients were often co-prescribed multiple sedatives on the same day, so percentages by agent do not sum to 100%.
+
+#### Sedative type by ventilation day
+
+::: panel-tabset
+
+## Line chart (overall)
+
+```{r}
+#| label: fig-sedative-type-line
+#| fig-cap: "Percentage of ventilated patients receiving each sedative agent per ventilation day."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_sedative_type_ventday_line
+```
+
+## Faceted by day
+
+```{r}
+#| label: fig-sedative-type-facet
+#| fig-cap: "Sedative type prevalence (% of ventilated patients) by ventilation day (days 1–10)."
+#| fig-height: 10
+#| fig-width: 14
+
+plot_sedative_type_ventday_facet
+```
+
+## By admission diagnosis
+
+```{r}
+#| label: fig-sedative-type-adm
+#| fig-cap: "Sedative type prevalence by ventilation day, stratified by admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_sedative_type_ventday_adm_line
+```
+
+:::
+
+#### Sedative dose over time
+
+Note: doses are not directly comparable between agents (propofol and midazolam in mg; dexmedetomidine in mcg).
+
+::: panel-tabset
+
+## Smoothed dose curves
+
+```{r}
+#| label: fig-sedative-dose-smooth
+#| fig-cap: "Daily sedative dose over time (among recipients), faceted by agent. Propofol and midazolam are reported in mg; dexmedetomidine in mcg."
+#| fig-height: 6
+#| fig-width: 12
+
+plot_sedative_dose_smooth
+```
+
+## Median + IQR
+
+```{r}
+#| label: fig-sedative-median-dose
+#| fig-cap: "Median daily sedative dose (with IQR ribbon) by ventilation day, faceted by agent."
+#| fig-height: 6
+#| fig-width: 12
+
+plot_sedative_median_dose
+```
+
+## By admission diagnosis (smooth)
+
+```{r}
+#| label: fig-sedative-dose-smooth-adm
+#| fig-cap: "Daily sedative dose over time by admission diagnosis, faceted by agent."
+#| fig-height: 8
+#| fig-width: 12
+
+plot_sedative_dose_smooth_adm
+```
+
+## By admission diagnosis (median)
+
+```{r}
+#| label: fig-sedative-median-dose-adm
+#| fig-cap: "Median daily sedative dose by admission diagnosis and ventilation day, faceted by agent."
+#| fig-height: 8
+#| fig-width: 12
+
+plot_sedative_median_dose_adm
+```
+
+:::
+
+---
+
+### Adjuvant analgesics
+
+Non-opioid adjuvant analgesics — paracetamol, ketamine, NSAIDs, and gabapentinoids — were assessed for their prevalence and dose patterns across the ventilation period.
+
+#### Adjuvant type by ventilation day
+
+::: panel-tabset
+
+## Line chart (overall)
+
+```{r}
+#| label: fig-adjuvant-type-line
+#| fig-cap: "Percentage of ventilated patients receiving each adjuvant analgesic per ventilation day."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_adjuvant_type_ventday_line
+```
+
+## Smoothed curves (overall)
+
+```{r}
+#| label: fig-adjuvant-smooth
+#| fig-cap: "Smoothed probability of receiving each adjuvant analgesic by ventilation day (binomial GLM with natural spline)."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_adjuvant_smooth_overall
+```
+
+## Faceted by day
+
+```{r}
+#| label: fig-adjuvant-type-facet
+#| fig-cap: "Adjuvant analgesic prevalence (% of ventilated patients) by ventilation day (days 1–10)."
+#| fig-height: 10
+#| fig-width: 14
+
+plot_adjuvant_type_ventday_facet
+```
+
+## By admission diagnosis (line)
+
+```{r}
+#| label: fig-adjuvant-type-adm-line
+#| fig-cap: "Adjuvant analgesic prevalence by ventilation day and admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_adjuvant_type_ventday_adm_line
+```
+
+## By admission diagnosis (smoothed)
+
+```{r}
+#| label: fig-adjuvant-smooth-adm
+#| fig-cap: "Smoothed probability of receiving each adjuvant analgesic by ventilation day and admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_adjuvant_smooth_adm
+```
+
+:::
+
+#### Adjuvant dose over time
+
+::: panel-tabset
+
+## Paracetamol
+
+```{r}
+#| label: fig-paracetamol-dose
+#| fig-cap: "Daily paracetamol dose (mg) by ventilation day, split by IV and oral formulation. Median with IQR ribbon shown among recipients."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_paracetamol_dose_ventday
+```
+
+## Ketamine
+
+```{r}
+#| label: fig-ketamine-dose
+#| fig-cap: "Daily ketamine infusion dose (mg) by ventilation day. Median with IQR ribbon shown among recipients of ketamine infusion."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_ketamine_dose_ventday
+```
+
+:::
+
+---
+
+## Post-discharge opioid use
+
+Community opioid dispensing data from QScript were linked to each patient from hospital discharge up to 12 months post-discharge.
+
+```{r}
+#| label: compute-postdc-n
+
+n_any_postdc  <- postdc_summary$n_any_opioid
+pct_any_postdc <- postdc_summary$pct_any_opioid
+```
+
+Of `{r} postdc_summary$total_patients` patients who survived to hospital discharge, `{r} n_any_postdc` (`{r} pct_any_postdc`%) received at least one community opioid dispensing in the 12 months following discharge.
+
+### Drug types dispensed
+
+::: panel-tabset
+
+## Overall
+
+```{r}
+#| label: fig-postdc-drug-freq
+#| fig-cap: "Post-discharge opioid dispensing events by drug type (all events, all patients)."
+#| fig-height: 6
+#| fig-width: 9
+
+plot_postdc_drug_freq
+```
+
+## By admission diagnosis
+
+```{r}
+#| label: fig-postdc-drug-freq-adm
+#| fig-cap: "Post-discharge opioid dispensing events by drug type and admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_postdc_drug_freq_adm
+```
+
+:::
+
+### Prevalence by admission diagnosis
+
+```{r}
+#| label: fig-postdc-prev-adm
+#| fig-cap: "Proportion of patients receiving any post-discharge opioid dispensing in the 12 months following hospital discharge, by admission diagnosis."
+#| fig-height: 6
+#| fig-width: 9
+
+plot_postdc_prev_adm
+```
+
+### Timing and duration
+
+::: panel-tabset
+
+## Time to first dispensing
+
+```{r}
+#| label: fig-postdc-days-first
+#| fig-cap: "Distribution of days from hospital discharge to first community opioid dispensing (among recipients)."
+#| fig-height: 5
+#| fig-width: 8
+
+plot_postdc_days_first
+```
+
+## Duration of opioid use
+
+```{r}
+#| label: fig-postdc-duration-hist
+#| fig-cap: "Distribution of duration of post-discharge opioid use (days from first to last dispensing, among recipients)."
+#| fig-height: 5
+#| fig-width: 8
+
+plot_postdc_duration_hist
+```
+
+## Duration by admission diagnosis
+
+```{r}
+#| label: fig-postdc-duration-adm
+#| fig-cap: "Duration of post-discharge opioid use by admission diagnosis (among recipients)."
+#| fig-height: 6
+#| fig-width: 9
+
+plot_postdc_duration_adm
+```
+
+## Number of dispensings per patient
+
+```{r}
+#| label: fig-postdc-n-disp
+#| fig-cap: "Distribution of total post-discharge opioid dispensing events per patient (among recipients)."
+#| fig-height: 5
+#| fig-width: 8
+
+plot_postdc_n_disp
+```
+
+## Dispensing frequency by diagnosis
+
+```{r}
+#| label: fig-postdc-freq-adm
+#| fig-cap: "Number of post-discharge opioid dispensing events by admission diagnosis (among recipients)."
+#| fig-height: 6
+#| fig-width: 9
+
+plot_postdc_freq_adm
+```
+
+:::
+
+### Rolling dispensing prevalence
+
+```{r}
+#| label: fig-postdc-prevalence
+#| fig-cap: "Rolling 30-day post-discharge opioid dispensing prevalence over the 12 months following hospital discharge. The y-axis indicates the percentage of all surviving patients with at least one dispensing in the preceding 30 days."
+#| fig-height: 6
+#| fig-width: 10
+
+plot_postdc_prevalence
+```
+
+### Monthly dispensing proportions
+
+::: panel-tabset
+
+## Overall
+
+```{r}
+#| label: fig-postdc-month-prop
+#| fig-cap: "Proportion of all surviving patients with any opioid dispensing in each calendar month post-discharge (months 1–12)."
+#| fig-height: 5
+#| fig-width: 9
+
+plot_postdc_month_prop
+```
+
+## By admission diagnosis
+
+```{r}
+#| label: fig-postdc-month-prop-adm
+#| fig-cap: "Monthly opioid dispensing prevalence by admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_postdc_month_prop_adm
+```
+
+:::
+
+### Monthly opioid load (approximate OME)
+
+::: {.callout-caution}
+Approximate OME values should be interpreted with caution. In particular, buprenorphine (Subutex/Suboxone), used for medications for opioid use disorder (MOUD), has a partial agonist ceiling effect, so its calculated OME substantially overstates clinical opioid effect.
+:::
+
+::: panel-tabset
+
+## Overall (recipients)
+
+```{r}
+#| label: fig-postdc-ome-month
+#| fig-cap: "Approximate median monthly opioid load (total OME, mg) with IQR ribbon, among recipients only (months 1–12 post-discharge)."
+#| fig-height: 6
+#| fig-width: 9
+
+plot_postdc_ome_month
+```
+
+## By admission diagnosis
+
+```{r}
+#| label: fig-postdc-ome-month-adm
+#| fig-cap: "Approximate median monthly opioid load among recipients, by admission diagnosis."
+#| fig-height: 10
+#| fig-width: 12
+
+plot_postdc_ome_month_adm
+```
+
+:::
